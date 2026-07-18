@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiffin Ledger</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap');
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      --bg: #EEF2F0;
+      --surface: #FFFFFF;
+      --ink: #1E2B28;
+      --ink-soft: #5B6B66;
+      --line: #DCE3E0;
+      --mustard: #D9A02C;
+      --teal: #3F6E62;
+      --rust: #B85C38;
+      --sage: #8FAE9C;
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    #app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      min-height: 100vh;
+    }
+
+    .tl-loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 100vh;
+      color: var(--ink-soft);
+    }
+
+    .tl-spin {
+      animation: tl-spin 1.4s linear infinite;
+    }
+
+    @keyframes tl-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .tl-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .tl-header-text {
+      flex: 1;
+    }
+
+    .tl-header h1 {
+      font-family: 'Fraunces', serif;
+      font-weight: 600;
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .tl-sub {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    .tl-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--teal);
+      margin-bottom: 16px;
+    }
+
+    .tl-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+
+    .tl-live-dot.offline {
+      background: var(--rust);
+    }
+
+    .tl-icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .tl-icon-btn:hover {
+      border-color: var(--teal);
+    }
+
+    .tl-savebadge {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 100px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+      z-index: 20;
+    }
+
+    .tl-savebadge.saved {
+      color: var(--teal);
+      border-color: var(--teal);
+    }
+
+    .tl-savebadge.error {
+      color: var(--rust);
+      border-color: var(--rust);
+    }
+
+    .tl-datenav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tl-datedisplay {
+      flex: 1;
+      text-align: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tl-today-pill {
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: 100px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      padding: 3px 10px;
+      cursor: pointer;
+    }
+
+    .tl-round {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--ink);
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .tl-round:hover {
+      border-color: var(--teal);
+    }
+
+    .tl-datepick {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tl-datepick input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .tl-tier {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .tl-tier-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      color: white;
+    }
+
+    .tl-tier.morning .tl-tier-head {
+      background: var(--mustard);
+    }
+
+    .tl-tier.evening .tl-tier-head {
+      background: var(--teal);
+    }
+
+    .tl-tier-title {
+      font-family: 'Fraunces', serif;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .tl-tier-price {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .tl-tier-body {
+      display: flex;
+      gap: 10px;
+      padding: 14px 16px;
+    }
+
+    .tl-tier-foot {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-soft);
+      padding: 0 16px 12px;
+      text-align: right;
+    }
+
+    .tl-stepper {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .tl-stepper-label {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-bottom: 8px;
+    }
+
+    .tl-stepper-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .tl-stepper-value {
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 600;
+      font-size: 18px;
+      min-width: 18px;
+    }
+
+    .tl-daysummary {
+      background: var(--ink);
+      color: white;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+    }
+
+    .tl-daysummary>div.row {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .tl-daysummary-total {
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      margin-top: 4px;
+      padding-top: 8px;
+      font-weight: 600;
+    }
+
+    .tl-summary h2,
+    .tl-history h2 {
+      font-family: 'Fraunces', serif;
+      font-weight: 600;
+      font-size: 16px;
+      margin: 0 0 10px;
+    }
+
+    .tl-summary {
+      margin-bottom: 24px;
+    }
+
+    .tl-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .tl-summarycard {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .tl-summarycard h3 {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: 0 0 8px;
+      font-weight: 500;
+    }
+
+    .tl-summarycard-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      padding: 2px 0;
+    }
+
+    .tl-summarycard-total {
+      border-top: 1px solid var(--line);
+      margin-top: 4px;
+      padding-top: 6px;
+      font-weight: 600;
+    }
+
+    .tl-empty {
+      color: var(--ink-soft);
+      font-size: 13px;
+    }
+
+    .tl-history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .tl-history-row {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 4px;
+      width: 100%;
+    }
+
+    .tl-history-row.active {
+      border-color: var(--teal);
+      background: #F2F7F5;
+    }
+
+    .tl-history-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      padding: 5px 8px;
+      font-family: inherit;
+    }
+
+    .tl-history-date {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-soft);
+      width: 44px;
+      flex-shrink: 0;
+    }
+
+    .tl-history-detail {
+      flex: 1;
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .tl-history-cost {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .tl-history-edit,
+    .tl-history-delete {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      cursor: pointer;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .tl-history-edit {
+      color: var(--teal);
+    }
+
+    .tl-history-edit:hover {
+      background: var(--teal);
+      color: white;
+      border-color: var(--teal);
+    }
+
+    .tl-history-delete {
+      color: var(--rust);
+    }
+
+    .tl-history-delete:hover {
+      background: var(--rust);
+      color: white;
+      border-color: var(--rust);
+    }
+
+    .tl-inline-edit {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      padding: 10px;
+      margin: -6px 0 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tl-inline-edit-label {
+      font-size: 11px;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .tl-inline-edit-steppers {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .tl-clear-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: center;
+      background: transparent;
+      border: 1px dashed rgba(255, 255, 255, 0.35);
+      color: rgba(255, 255, 255, 0.85);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-top: 6px;
+      width: 100%;
+      font-family: inherit;
+    }
+
+    .tl-clear-btn:hover:not(:disabled) {
+      border-color: var(--rust);
+      color: white;
+    }
+
+    .tl-clear-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tl-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 43, 40, 0.5);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .tl-modal {
+      background: var(--surface);
+      border-radius: 18px 18px 0 0;
+      padding: 20px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .tl-modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .tl-modal-head h2 {
+      font-family: 'Fraunces', serif;
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .tl-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-bottom: 12px;
+    }
+
+    .tl-field input {
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      color: var(--ink);
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .tl-save-btn {
+      width: 100%;
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+      font-family: inherit;
+    }
+
+    .tl-config-warning {
+      background: #FBEEE9;
+      border: 1px solid var(--rust);
+      color: var(--rust);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .tl-config-warning code {
+      background: rgba(0, 0, 0, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tl-spin {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    /* ======================================================================
+       1) PASTE YOUR SUPABASE PROJECT URL AND ANON KEY BELOW
+          Find them in your Supabase project: Settings → API
+       ====================================================================== */
+    const SUPABASE_URL = "https://tltdkxyyqrkyquuopvop.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_m2VTufddzayKNYZHiPRvMg_N3Cp9YTn";
+    /* ====================================================================== */
+
+    const configured = !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_");
+    const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    /* ---------- helpers ---------- */
+    const toKey = (d) => {
+      const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+    const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+    const prettyDate = (d) => d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const clamp = (n) => Math.max(0, Math.min(9, n));
+    const rupee = (n) => `\u20b9${n.toLocaleString("en-IN")}`;
+    const emptyRow = () => ({ morning_a: 0, morning_b: 0, evening_a: 0, evening_b: 0 });
+
+    const dabbaSvg = (size) => `
+<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+  <path d="M20 6c0-1.1.9-2 2-2s2 .9 2 2" stroke="#3F6E62" stroke-width="2" stroke-linecap="round"/>
+  <rect x="12" y="6" width="24" height="6" rx="2" fill="#D9A02C"/>
+  <rect x="10" y="13" width="28" height="10" rx="2" fill="#3F6E62"/>
+  <rect x="10" y="24" width="28" height="10" rx="2" fill="#8FAE9C"/>
+  <rect x="10" y="35" width="28" height="8" rx="2" fill="#B85C38"/>
+</svg>`;
+
+    /* ---------- state ---------- */
+    const state = {
+      loaded: false,
+      online: false,
+      settings: { name_a: "Me", name_b: "Roommate", price_morning: 60, price_evening: 80 },
+      entries: {},        // dateKey -> {morning_a, morning_b, evening_a, evening_b}
+      selectedDate: new Date(),
+      editingKey: null,
+      showSettings: false,
+      saveState: "idle",  // idle | saving | saved | error
+    };
+
+    const app = document.getElementById("app");
+
+    /* ---------- data layer ---------- */
+    async function loadAll() {
+      const [{ data: entryRows, error: e1 }, { data: settingsRows, error: e2 }] = await Promise.all([
+        supabase.from("tiffin_entries").select("*"),
+        supabase.from("tiffin_settings").select("*").eq("id", 1).single(),
+      ]);
+      if (!e1 && entryRows) {
+        state.entries = {};
+        entryRows.forEach((r) => { state.entries[r.date] = { morning_a: r.morning_a, morning_b: r.morning_b, evening_a: r.evening_a, evening_b: r.evening_b }; });
+      }
+      if (!e2 && settingsRows) state.settings = settingsRows;
+      state.online = !e1 && !e2;
+      state.loaded = true;
+      render();
+    }
+
+    async function upsertCount(dateKey, meal, person, value) {
+      const cur = state.entries[dateKey] || emptyRow();
+      const field = `${meal}_${person}`;
+      const next = { ...cur, [field]: value };
+      state.entries[dateKey] = next; // optimistic
+      render();
+      state.saveState = "saving"; render();
+      const { error } = await supabase.from("tiffin_entries").upsert({ date: dateKey, ...next });
+      state.saveState = error ? "error" : "saved";
+      render();
+      setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
+    }
+
+    async function deleteEntry(dateKey) {
+      delete state.entries[dateKey];
+      render();
+      state.saveState = "saving"; render();
+      const { error } = await supabase.from("tiffin_entries").delete().eq("date", dateKey);
+      state.saveState = error ? "error" : "saved";
+      render();
+      setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
+    }
+
+    async function saveSettings(next) {
+      state.settings = next;
+      state.showSettings = false;
+      render();
+      state.saveState = "saving"; render();
+      const { error } = await supabase.from("tiffin_settings").update(next).eq("id", 1);
+      state.saveState = error ? "error" : "saved";
+      render();
+      setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
+    }
+
+    function subscribeRealtime() {
+      supabase
+        .channel("tiffin-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "tiffin_entries" }, () => loadAll())
+        .on("postgres_changes", { event: "*", schema: "public", table: "tiffin_settings" }, () => loadAll())
+        .subscribe();
+    }
+
+    /* ---------- derived values ---------- */
+    const getEntry = (key) => state.entries[key] || emptyRow();
+    const mealCost = (e, meal) => (e[`${meal}_a`] + e[`${meal}_b`]) * state.settings[`price_${meal}`];
+    const personDayCost = (e, p) => e[`morning_${p}`] * state.settings.price_morning + e[`evening_${p}`] * state.settings.price_evening;
+
+    function sumFor(filterFn) {
+      let a = 0, b = 0, total = 0;
+      Object.entries(state.entries).forEach(([k, e]) => {
+        if (!filterFn(k)) return;
+        const ca = personDayCost(e, "a"), cb = personDayCost(e, "b");
+        a += ca; b += cb; total += ca + cb;
+      });
+      return { a, b, total };
+    }
+
+    /* ---------- render ---------- */
+    function render() {
+      if (!configured) { app.innerHTML = configWarningHtml(); return; }
+      if (!state.loaded) { app.innerHTML = loadingHtml(); return; }
+
+      const dateKey = toKey(state.selectedDate);
+      const isToday = dateKey === toKey(new Date());
+      const entry = getEntry(dateKey);
+      const monthPrefix = dateKey.slice(0, 7);
+      const monthTotals = sumFor((k) => k.startsWith(monthPrefix));
+      const allTimeTotals = sumFor(() => true);
+      const historyDates = Object.keys(state.entries).sort().reverse();
+      const { name_a, name_b } = state.settings;
+
+      app.innerHTML = `
+    <header class="tl-header">
+      ${dabbaSvg(36)}
+      <div class="tl-header-text">
+        <h1>Tiffin Ledger</h1>
+        <p class="tl-sub">${name_a} &amp; ${name_b}</p>
+      </div>
+      <button class="tl-icon-btn" id="btn-settings" aria-label="Settings">${iconSettings()}</button>
+    </header>
+    <div class="tl-live"><span class="tl-live-dot ${state.online ? "" : "offline"}"></span>${state.online ? "Live — synced with your roommate" : "Connection issue"}</div>
+
+    ${state.saveState !== "idle" ? `<div class="tl-savebadge ${state.saveState}">${state.saveState === "saving" ? "Saving…" : state.saveState === "saved" ? "✓ Saved" : "Couldn't save"}</div>` : ""}
+
+    <div class="tl-datenav">
+      <button class="tl-round" id="btn-prev" aria-label="Previous day">${iconChevronLeft()}</button>
+      <div class="tl-datedisplay">
+        <span>${prettyDate(state.selectedDate)}</span>
+        ${!isToday ? `<button class="tl-today-pill" id="btn-today">Jump to today</button>` : ""}
+      </div>
+      <button class="tl-round" id="btn-next" aria-label="Next day">${iconChevronRight()}</button>
+      <label class="tl-round tl-datepick" aria-label="Pick date">${iconCalendar()}
+        <input type="date" id="date-picker" value="${dateKey}" />
+      </label>
+    </div>
+
+    ${["morning", "evening"].map((meal) => tierHtml(meal, entry, dateKey, name_a, name_b)).join("")}
+
+    <div class="tl-daysummary">
+      <div class="row"><span>${name_a}</span><span>${rupee(personDayCost(entry, "a"))}</span></div>
+      <div class="row"><span>${name_b}</span><span>${rupee(personDayCost(entry, "b"))}</span></div>
+      <div class="row tl-daysummary-total"><span>Day total</span><span>${rupee(personDayCost(entry, "a") + personDayCost(entry, "b"))}</span></div>
+      <button class="tl-clear-btn" id="btn-clear-day" ${state.entries[dateKey] ? "" : "disabled"}>${iconTrash(12)} Clear this day's record</button>
+    </div>
+
+    <section class="tl-summary">
+      <h2>Summary</h2>
+      <div class="tl-summary-grid">
+        ${summaryCardHtml("This month", monthTotals, name_a, name_b)}
+        ${summaryCardHtml("All time", allTimeTotals, name_a, name_b)}
+      </div>
+    </section>
+
+    <section class="tl-history">
+      <h2>History</h2>
+      ${historyDates.length === 0 ? `<p class="tl-empty">No days logged yet. Adjust today's tiffins above to start.</p>` : ""}
+      <div class="tl-history-list">
+        ${historyDates.map((k) => historyRowHtml(k, dateKey, name_a, name_b)).join("")}
+      </div>
+    </section>
+
+    ${state.showSettings ? settingsModalHtml() : ""}
+  `;
+
+      bindEvents(dateKey);
+    }
+
+    function tierHtml(meal, entry, dateKey, name_a, name_b) {
+      const label = meal === "morning" ? "Morning tiffin" : "Evening tiffin";
+      const price = state.settings[`price_${meal}`];
+      return `
+    <div class="tl-tier ${meal}">
+      <div class="tl-tier-head"><span class="tl-tier-title">${label}</span><span class="tl-tier-price">${rupee(price)} / tiffin</span></div>
+      <div class="tl-tier-body">
+        ${stepperHtml(name_a, entry[`${meal}_a`], meal, "a", dateKey, "#3F6E62")}
+        ${stepperHtml(name_b, entry[`${meal}_b`], meal, "b", dateKey, "#B85C38")}
+      </div>
+      <div class="tl-tier-foot">Today's ${meal} total: ${rupee(mealCost(entry, meal))}</div>
+    </div>`;
+    }
+
+    function stepperHtml(label, value, meal, person, dateKey, accent) {
+      return `
+    <div class="tl-stepper">
+      <span class="tl-stepper-label">${label}</span>
+      <div class="tl-stepper-controls">
+        <button class="tl-round" data-action="step" data-key="${dateKey}" data-meal="${meal}" data-person="${person}" data-delta="-1" aria-label="Decrease ${label}">–</button>
+        <span class="tl-stepper-value" style="color:${accent}">${value}</span>
+        <button class="tl-round" data-action="step" data-key="${dateKey}" data-meal="${meal}" data-person="${person}" data-delta="1" aria-label="Increase ${label}">+</button>
+      </div>
+    </div>`;
+    }
+
+    function summaryCardHtml(title, totals, name_a, name_b) {
+      return `
+    <div class="tl-summarycard">
+      <h3>${title}</h3>
+      <div class="tl-summarycard-row"><span>${name_a}</span><span>${rupee(totals.a)}</span></div>
+      <div class="tl-summarycard-row"><span>${name_b}</span><span>${rupee(totals.b)}</span></div>
+      <div class="tl-summarycard-row tl-summarycard-total"><span>Total</span><span>${rupee(totals.total)}</span></div>
+    </div>`;
+    }
+
+    function historyRowHtml(k, dateKey, name_a, name_b) {
+      const e = getEntry(k);
+      const d = new Date(k + "T00:00:00");
+      const total = personDayCost(e, "a") + personDayCost(e, "b");
+      const isEditing = state.editingKey === k;
+      return `
+    <div>
+      <div class="tl-history-row ${k === dateKey ? "active" : ""}">
+        <button class="tl-history-main" data-action="jump" data-key="${k}">
+          <span class="tl-history-date">${d.toLocaleDateString(undefined, { day: "2-digit", month: "short" })}</span>
+          <span class="tl-history-detail">${name_a} ${e.morning_a}+${e.evening_a} · ${name_b} ${e.morning_b}+${e.evening_b}</span>
+          <span class="tl-history-cost">${rupee(total)}</span>
+        </button>
+        <button class="tl-history-edit" data-action="toggle-edit" data-key="${k}" aria-label="Edit record for ${k}">${iconPencil()}</button>
+        <button class="tl-history-delete" data-action="delete" data-key="${k}" aria-label="Delete record for ${k}">${iconTrash(14)}</button>
+      </div>
+      ${isEditing ? `
+        <div class="tl-inline-edit">
+          <div><span class="tl-inline-edit-label">Morning</span>
+            <div class="tl-inline-edit-steppers">
+              ${stepperHtml(name_a, e.morning_a, "morning", "a", k, "#3F6E62")}
+              ${stepperHtml(name_b, e.morning_b, "morning", "b", k, "#B85C38")}
+            </div>
+          </div>
+          <div><span class="tl-inline-edit-label">Evening</span>
+            <div class="tl-inline-edit-steppers">
+              ${stepperHtml(name_a, e.evening_a, "evening", "a", k, "#3F6E62")}
+              ${stepperHtml(name_b, e.evening_b, "evening", "b", k, "#B85C38")}
+            </div>
+          </div>
+        </div>` : ""}
+    </div>`;
+    }
+
+    function settingsModalHtml() {
+      const s = state.settings;
+      return `
+    <div class="tl-modal-overlay" id="modal-overlay">
+      <div class="tl-modal" id="modal-box">
+        <div class="tl-modal-head"><h2>Settings</h2><button class="tl-icon-btn" id="btn-close-settings" aria-label="Close">${iconX()}</button></div>
+        <label class="tl-field">Your name<input id="field-name-a" value="${s.name_a}" /></label>
+        <label class="tl-field">Roommate's name<input id="field-name-b" value="${s.name_b}" /></label>
+        <label class="tl-field">Morning tiffin price (₹)<input id="field-price-morning" type="number" min="0" value="${s.price_morning}" /></label>
+        <label class="tl-field">Evening tiffin price (₹)<input id="field-price-evening" type="number" min="0" value="${s.price_evening}" /></label>
+        <button class="tl-save-btn" id="btn-save-settings">Save settings</button>
+      </div>
+    </div>`;
+    }
+
+    function loadingHtml() {
+      return `<div class="tl-loading">${dabbaSvg(48).replace("<svg", '<svg class="tl-spin"')}<p>Loading your ledger…</p></div>`;
+    }
+
+    function configWarningHtml() {
+      return `
+    <div style="padding-top:40px">
+      ${dabbaSvg(40)}
+      <h1 style="font-family:'Fraunces',serif;font-size:20px;margin:14px 0 6px">Tiffin Ledger needs setup</h1>
+      <div class="tl-config-warning">
+        This file isn't connected to a database yet. Open <code>index.html</code> in a text editor and replace
+        <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> near the top of the script with the values
+        from your Supabase project (Settings → API), then re-deploy. See the setup guide for full steps.
+      </div>
+    </div>`;
+    }
+
+    /* ---------- icons (inline SVG, no dependency) ---------- */
+    const iconSettings = () => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+    const iconChevronLeft = () => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+    const iconChevronRight = () => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+    const iconCalendar = () => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+    const iconTrash = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>`;
+    const iconPencil = () => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`;
+    const iconX = () => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+    /* ---------- events ---------- */
+    function bindEvents(dateKey) {
+      app.querySelector("#btn-settings")?.addEventListener("click", () => { state.showSettings = true; render(); });
+      app.querySelector("#btn-close-settings")?.addEventListener("click", () => { state.showSettings = false; render(); });
+      app.querySelector("#modal-overlay")?.addEventListener("click", (e) => { if (e.target.id === "modal-overlay") { state.showSettings = false; render(); } });
+      app.querySelector("#modal-box")?.addEventListener("click", (e) => e.stopPropagation());
+
+      app.querySelector("#btn-prev")?.addEventListener("click", () => { state.selectedDate = addDays(state.selectedDate, -1); render(); });
+      app.querySelector("#btn-next")?.addEventListener("click", () => { state.selectedDate = addDays(state.selectedDate, 1); render(); });
+      app.querySelector("#btn-today")?.addEventListener("click", () => { state.selectedDate = new Date(); render(); });
+      app.querySelector("#date-picker")?.addEventListener("change", (e) => { if (e.target.value) { state.selectedDate = new Date(e.target.value + "T00:00:00"); render(); } });
+
+      app.querySelector("#btn-clear-day")?.addEventListener("click", () => deleteEntry(dateKey));
+
+      app.querySelectorAll('[data-action="step"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const { key, meal, person, delta } = btn.dataset;
+          const cur = getEntry(key)[`${meal}_${person}`];
+          upsertCount(key, meal, person, clamp(cur + Number(delta)));
+        });
+      });
+
+      app.querySelectorAll('[data-action="jump"]').forEach((btn) => {
+        btn.addEventListener("click", () => { state.selectedDate = new Date(btn.dataset.key + "T00:00:00"); render(); });
+      });
+      app.querySelectorAll('[data-action="toggle-edit"]').forEach((btn) => {
+        btn.addEventListener("click", () => { const k = btn.dataset.key; state.editingKey = state.editingKey === k ? null : k; render(); });
+      });
+      app.querySelectorAll('[data-action="delete"]').forEach((btn) => {
+        btn.addEventListener("click", () => deleteEntry(btn.dataset.key));
+      });
+
+      app.querySelector("#btn-save-settings")?.addEventListener("click", () => {
+        saveSettings({
+          id: 1,
+          name_a: app.querySelector("#field-name-a").value || "Me",
+          name_b: app.querySelector("#field-name-b").value || "Roommate",
+          price_morning: Number(app.querySelector("#field-price-morning").value) || 0,
+          price_evening: Number(app.querySelector("#field-price-evening").value) || 0,
+        });
+      });
+    }
+
+    /* ---------- boot ---------- */
+    if (configured) {
+      loadAll();
+      subscribeRealtime();
+    } else {
+      render();
+    }
+  </script>
+</body>
+
+</html>
