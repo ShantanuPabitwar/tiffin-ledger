@@ -37,3 +37,16 @@ create policy "allow all on settings" on tiffin_settings
 -- Enable realtime so both people see each other's changes live
 alter publication supabase_realtime add table tiffin_entries;
 alter publication supabase_realtime add table tiffin_settings;
+
+
+create table if not exists tiffin_settlements (
+  id bigint generated always as identity primary key,
+  settled_at timestamptz not null default now()
+);
+ 
+alter table tiffin_settlements enable row level security;
+ 
+create policy "allow all on settlements" on tiffin_settlements
+  for all using (true) with check (true);
+ 
+alter publication supabase_realtime add table tiffin_settlements;

@@ -320,6 +320,12 @@
       margin-bottom: 24px;
     }
 
+    .tl-settle-status {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: -4px 0 10px;
+    }
+
     .tl-summary-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -353,6 +359,40 @@
       margin-top: 4px;
       padding-top: 6px;
       font-weight: 600;
+    }
+
+    .tl-settle-btn {
+      width: 100%;
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+      font-family: inherit;
+    }
+
+    .tl-settle-btn:hover {
+      background: #345c52;
+    }
+
+    .tl-undo-settle-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--ink-soft);
+      font-size: 12px;
+      cursor: pointer;
+      margin-top: 8px;
+      text-decoration: underline;
+      font-family: inherit;
+    }
+
+    .tl-undo-settle-btn:hover {
+      color: var(--rust);
     }
 
     .tl-empty {
@@ -632,6 +672,7 @@
       online: false,
       settings: { name_a: "Me", name_b: "Roommate", price_morning: 60, price_evening: 80 },
       entries: {},        // dateKey -> {morning_a, morning_b, evening_a, evening_b}
+      settlements: [],    // [{id, settled_at}], most recent first
       selectedDate: new Date(),
       editingKey: null,
       showSettings: false,
@@ -642,18 +683,42 @@
 
     /* ---------- data layer ---------- */
     async function loadAll() {
-      const [{ data: entryRows, error: e1 }, { data: settingsRows, error: e2 }] = await Promise.all([
+      const [{ data: entryRows, error: e1 }, { data: settingsRows, error: e2 }, { data: settleRows, error: e3 }] = await Promise.all([
         supabase.from("tiffin_entries").select("*"),
         supabase.from("tiffin_settings").select("*").eq("id", 1).single(),
+        supabase.from("tiffin_settlements").select("*").order("settled_at", { ascending: false }),
       ]);
       if (!e1 && entryRows) {
         state.entries = {};
         entryRows.forEach((r) => { state.entries[r.date] = { morning_a: r.morning_a, morning_b: r.morning_b, evening_a: r.evening_a, evening_b: r.evening_b }; });
       }
       if (!e2 && settingsRows) state.settings = settingsRows;
-      state.online = !e1 && !e2;
+      if (!e3 && settleRows) state.settlements = settleRows;
+      state.online = !e1 && !e2 && !e3;
       state.loaded = true;
       render();
+    }
+
+    async function settleUp() {
+      const ok = confirm("Mark as settled up? This starts a fresh balance for both of you from today. Your day-by-day records stay saved and visible in History.");
+      if (!ok) return;
+      state.saveState = "saving"; render();
+      const { error } = await supabase.from("tiffin_settlements").insert({});
+      state.saveState = error ? "error" : "saved";
+      await loadAll();
+      setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
+    }
+
+    async function undoLastSettle() {
+      const last = state.settlements[0];
+      if (!last) return;
+      const ok = confirm("Undo the last settle-up? This brings back the balance from before it.");
+      if (!ok) return;
+      state.saveState = "saving"; render();
+      const { error } = await supabase.from("tiffin_settlements").delete().eq("id", last.id);
+      state.saveState = error ? "error" : "saved";
+      await loadAll();
+      setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
     }
 
     async function upsertCount(dateKey, meal, person, value) {
@@ -695,6 +760,7 @@
         .channel("tiffin-sync")
         .on("postgres_changes", { event: "*", schema: "public", table: "tiffin_entries" }, () => loadAll())
         .on("postgres_changes", { event: "*", schema: "public", table: "tiffin_settings" }, () => loadAll())
+        .on("postgres_changes", { event: "*", schema: "public", table: "tiffin_settlements" }, () => loadAll())
         .subscribe();
     }
 
@@ -722,8 +788,11 @@
       const isToday = dateKey === toKey(new Date());
       const entry = getEntry(dateKey);
       const monthPrefix = dateKey.slice(0, 7);
-      const monthTotals = sumFor((k) => k.startsWith(monthPrefix));
-      const allTimeTotals = sumFor(() => true);
+      const lastSettlement = state.settlements[0] || null;
+      const lastSettlementKey = lastSettlement ? toKey(new Date(lastSettlement.settled_at)) : null;
+      const afterSettlement = (k) => !lastSettlementKey || k > lastSettlementKey;
+      const monthTotals = sumFor((k) => k.startsWith(monthPrefix) && afterSettlement(k));
+      const sinceSettleTotals = sumFor((k) => afterSettlement(k));
       const historyDates = Object.keys(state.entries).sort().reverse();
       const { name_a, name_b } = state.settings;
 
@@ -763,10 +832,13 @@
 
     <section class="tl-summary">
       <h2>Summary</h2>
+      <p class="tl-settle-status">${lastSettlementKey ? `Tracking since settle-up on ${new Date(lastSettlement.settled_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : "Tracking since the beginning — no settle-ups yet"}</p>
       <div class="tl-summary-grid">
         ${summaryCardHtml("This month", monthTotals, name_a, name_b)}
-        ${summaryCardHtml("All time", allTimeTotals, name_a, name_b)}
+        ${summaryCardHtml("Since settle-up", sinceSettleTotals, name_a, name_b)}
       </div>
+      <button class="tl-settle-btn" id="btn-settle-up">Settle Up — start fresh</button>
+      ${lastSettlement ? `<button class="tl-undo-settle-btn" id="btn-undo-settle">Undo last settle-up (${new Date(lastSettlement.settled_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })})</button>` : ""}
     </section>
 
     <section class="tl-history">
@@ -907,6 +979,8 @@
       app.querySelector("#date-picker")?.addEventListener("change", (e) => { if (e.target.value) { state.selectedDate = new Date(e.target.value + "T00:00:00"); render(); } });
 
       app.querySelector("#btn-clear-day")?.addEventListener("click", () => deleteEntry(dateKey));
+      app.querySelector("#btn-settle-up")?.addEventListener("click", settleUp);
+      app.querySelector("#btn-undo-settle")?.addEventListener("click", undoLastSettle);
 
       app.querySelectorAll('[data-action="step"]').forEach((btn) => {
         btn.addEventListener("click", () => {
