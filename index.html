@@ -379,6 +379,20 @@
       background: #345c52;
     }
 
+    .tl-settle-desc {
+      font-size: 12px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+      margin: 0 0 14px;
+    }
+
+    .tl-settle-preview {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: -6px 0 14px;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
     .tl-undo-settle-btn {
       width: 100%;
       background: transparent;
@@ -676,6 +690,8 @@
       selectedDate: new Date(),
       editingKey: null,
       showSettings: false,
+      showSettleModal: false,
+      settleDate: null,
       saveState: "idle",  // idle | saving | saved | error
     };
 
@@ -699,11 +715,18 @@
       render();
     }
 
-    async function settleUp() {
-      const ok = confirm("Mark as settled up? This starts a fresh balance for both of you from today. Your day-by-day records stay saved and visible in History.");
-      if (!ok) return;
+    function openSettleModal() {
+      state.settleDate = toKey(new Date());
+      state.showSettleModal = true;
+      render();
+    }
+
+    async function confirmSettle() {
+      const dateStr = state.settleDate;
+      if (!dateStr) return;
+      state.showSettleModal = false;
       state.saveState = "saving"; render();
-      const { error } = await supabase.from("tiffin_settlements").insert({});
+      const { error } = await supabase.from("tiffin_settlements").insert({ settled_at: dateStr + "T12:00:00" });
       state.saveState = error ? "error" : "saved";
       await loadAll();
       setTimeout(() => { state.saveState = "idle"; render(); }, 1200);
@@ -837,7 +860,7 @@
         ${summaryCardHtml("This month", monthTotals, name_a, name_b)}
         ${summaryCardHtml("Since settle-up", sinceSettleTotals, name_a, name_b)}
       </div>
-      <button class="tl-settle-btn" id="btn-settle-up">Settle Up — start fresh</button>
+      <button class="tl-settle-btn" id="btn-settle-up">Settle Up…</button>
       ${lastSettlement ? `<button class="tl-undo-settle-btn" id="btn-undo-settle">Undo last settle-up (${new Date(lastSettlement.settled_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })})</button>` : ""}
     </section>
 
@@ -850,6 +873,7 @@
     </section>
 
     ${state.showSettings ? settingsModalHtml() : ""}
+    ${state.showSettleModal ? settleModalHtml() : ""}
   `;
 
       bindEvents(dateKey);
@@ -925,6 +949,22 @@
     </div>`;
     }
 
+    function settleModalHtml() {
+      const d = new Date(state.settleDate + "T00:00:00");
+      return `
+    <div class="tl-modal-overlay" id="settle-modal-overlay">
+      <div class="tl-modal" id="settle-modal-box">
+        <div class="tl-modal-head"><h2>Settle Up</h2><button class="tl-icon-btn" id="btn-close-settle-modal" aria-label="Close">${iconX()}</button></div>
+        <p class="tl-settle-desc">Choose the date up to which you've paid each other. Everything on or before this date will be marked settled — days after it will start the new running balance. Nothing in History is deleted.</p>
+        <label class="tl-field">Settled through
+          <input type="date" id="settle-date-input" value="${state.settleDate}" max="${toKey(new Date())}" />
+        </label>
+        <p class="tl-settle-preview">That's ${prettyDate(d)}.</p>
+        <button class="tl-save-btn" id="btn-confirm-settle">Confirm settle-up</button>
+      </div>
+    </div>`;
+    }
+
     function settingsModalHtml() {
       const s = state.settings;
       return `
@@ -979,8 +1019,13 @@
       app.querySelector("#date-picker")?.addEventListener("change", (e) => { if (e.target.value) { state.selectedDate = new Date(e.target.value + "T00:00:00"); render(); } });
 
       app.querySelector("#btn-clear-day")?.addEventListener("click", () => deleteEntry(dateKey));
-      app.querySelector("#btn-settle-up")?.addEventListener("click", settleUp);
+      app.querySelector("#btn-settle-up")?.addEventListener("click", openSettleModal);
       app.querySelector("#btn-undo-settle")?.addEventListener("click", undoLastSettle);
+      app.querySelector("#btn-close-settle-modal")?.addEventListener("click", () => { state.showSettleModal = false; render(); });
+      app.querySelector("#settle-modal-overlay")?.addEventListener("click", (e) => { if (e.target.id === "settle-modal-overlay") { state.showSettleModal = false; render(); } });
+      app.querySelector("#settle-modal-box")?.addEventListener("click", (e) => e.stopPropagation());
+      app.querySelector("#settle-date-input")?.addEventListener("change", (e) => { if (e.target.value) { state.settleDate = e.target.value; render(); } });
+      app.querySelector("#btn-confirm-settle")?.addEventListener("click", confirmSettle);
 
       app.querySelectorAll('[data-action="step"]').forEach((btn) => {
         btn.addEventListener("click", () => {
